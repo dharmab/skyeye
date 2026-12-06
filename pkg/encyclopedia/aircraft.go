@@ -144,6 +144,7 @@ func variants(data Aircraft, naming map[string]string) []Aircraft {
 			NATOReportingName:   data.NATOReportingName,
 			OfficialName:        data.OfficialName,
 			Nickname:            data.Nickname,
+			threatRadius:        data.threatRadius,
 			fuelProvider:        data.fuelProvider,
 			fuelReceiver:        data.fuelReceiver,
 		}
