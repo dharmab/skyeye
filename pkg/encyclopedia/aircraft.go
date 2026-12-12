@@ -973,8 +973,6 @@ var aircraftData = []Aircraft{
 		fuelReceiver:        ProbeAndDrogue,
 	},
 	{
-		// Tacview exports the Mirage 2000-5 under this name. The M2000-5 entry above is kept in case
-		// other Tacview versions use the short name.
 		ACMIShortName:       "Mirage 2000-5",
 		tags:                sets.Of(FixedWing, Fighter),
 		PlatformDesignation: "Mirage 2000",
