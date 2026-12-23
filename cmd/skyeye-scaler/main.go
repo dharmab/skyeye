@@ -143,6 +143,12 @@ func run() error {
 		}
 	})
 
+	// Discard received transmissions. The SRS client blocks until each one is read, and the scaler has no use for them.
+	go func() {
+		for range srsClient.Receive() {
+		}
+	}()
+
 	client := &http.Client{Timeout: webhookTimeout}
 
 	ticker := time.NewTicker(scaleInterval)
