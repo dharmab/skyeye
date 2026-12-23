@@ -63,3 +63,32 @@ func TestClientReconnectsAfterServerClosesTCPConnection(t *testing.T) {
 		t.Fatal("client did not reconnect to the SRS server after the TCP connection was closed")
 	}
 }
+
+// TestSendPingDuringReconnect checks that the client can send to the SRS server while autoheal replaces the
+// connections. Run it with the race detector.
+func TestSendPingDuringReconnect(t *testing.T) {
+	t.Parallel()
+	listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		for {
+			conn, err := listener.AcceptTCP()
+			if err != nil {
+				return
+			}
+			_ = conn.Close()
+		}
+	}()
+
+	tcpConn, err := net.DialTCP("tcp", nil, listener.Addr().(*net.TCPAddr))
+	require.NoError(t, err)
+	udpConn, _ := newLoopbackUDP(t)
+	c := &Client{address: listener.Addr().String(), tcpConnection: tcpConn, udpConnection: udpConn}
+
+	var wg sync.WaitGroup
+	wg.Go(func() { _ = c.reconnect(t.Context()) })
+	wg.Go(func() { _ = c.sendPing() })
+	wg.Wait()
+	c.close()
+}

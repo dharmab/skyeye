@@ -35,11 +35,13 @@ type Client struct {
 
 	// address is the address of the SRS server, including the port.
 	address string
-	// tcpConnection is the TCP connection to the SRS server used for messages. autoheal replaces it while holding
-	// lastPingLock, so other goroutines must read it with currentTCPConnection.
+	// tcpConnection is the TCP connection to the SRS server used for messages. Read it with currentTCPConnection.
 	tcpConnection *net.TCPConn
-	// udpConnection is the UDP connection to the SRS server used for audio and pings.
+	// udpConnection is the UDP connection to the SRS server used for audio and pings. Read it with
+	// currentUDPConnection.
 	udpConnection *net.UDPConn
+	// connectionsLock guards tcpConnection and udpConnection, which autoheal replaces when it reconnects.
+	connectionsLock sync.RWMutex
 
 	// clientInfo is the client information for this client. It is what players will see in the SRS client list, and in
 	/// the in-game overlay when this client transmits.
@@ -158,36 +160,36 @@ func (c *Client) autoheal(ctx context.Context) {
 			log.Info().Msg("stopping SRS pings due to context cancelation")
 			return
 		case <-ticker.C:
-			func() {
-				c.lastPingLock.Lock()
-				defer c.lastPingLock.Unlock()
-				// A restarted SRS server closes the TCP connection but keeps answering UDP pings, so the client must
-				// check both. sendPing returns only TCP errors. A broken UDP connection is detected when UDP pings from
-				// the server stop.
-				tcpPingErr := c.sendPing()
-				tcpPingFailed := tcpPingErr != nil
-				stoppedReceivingPings := time.Since(c.lastPing) > pingInterval*3
-				if tcpPingFailed {
-					log.Warn().Err(tcpPingErr).Msg("failed to send TCP ping to SRS server")
-				}
-				if stoppedReceivingPings {
-					log.Warn().Msg("stopped receiving traffic from SRS server")
-				}
-				if !tcpPingFailed && !stoppedReceivingPings {
-					return
-				}
+			// A restarted SRS server closes the TCP connection but keeps answering UDP pings, so the client must
+			// check both. sendPing returns only TCP errors. A broken UDP connection is detected when UDP pings from
+			// the server stop.
+			tcpPingErr := c.sendPing()
+			tcpPingFailed := tcpPingErr != nil
+			c.lastPingLock.RLock()
+			stoppedReceivingPings := time.Since(c.lastPing) > pingInterval*3
+			c.lastPingLock.RUnlock()
+			if tcpPingFailed {
+				log.Warn().Err(tcpPingErr).Msg("failed to send TCP ping to SRS server")
+			}
+			if stoppedReceivingPings {
+				log.Warn().Msg("stopped receiving traffic from SRS server")
+			}
+			if !tcpPingFailed && !stoppedReceivingPings {
+				continue
+			}
 
-				log.Warn().Msg("attempting to reconnect to SRS server")
-				if reconnectErr := c.reconnect(ctx); reconnectErr != nil {
-					log.Err(reconnectErr).Msg("failed to reconnect to SRS server")
-					return
-				}
-				if initErr := c.initialize(); initErr != nil {
-					log.Err(initErr).Msg("failed to reinitialize SRS client")
-					return
-				}
-				c.lastPing = time.Now()
-			}()
+			log.Warn().Msg("attempting to reconnect to SRS server")
+			if reconnectErr := c.reconnect(ctx); reconnectErr != nil {
+				log.Err(reconnectErr).Msg("failed to reconnect to SRS server")
+				continue
+			}
+			if initErr := c.initialize(); initErr != nil {
+				log.Err(initErr).Msg("failed to reinitialize SRS client")
+				continue
+			}
+			c.lastPingLock.Lock()
+			c.lastPing = time.Now()
+			c.lastPingLock.Unlock()
 		}
 	}
 }
@@ -237,10 +239,10 @@ func (c *Client) getPeerName(guid types.GUID) (string, bool) {
 // close the client's connections. Should be called after the autoheal goroutine has completed.
 func (c *Client) close() {
 	var err error
-	if tcpErr := c.tcpConnection.Close(); tcpErr != nil {
+	if tcpErr := c.currentTCPConnection().Close(); tcpErr != nil {
 		err = errors.Join(err, fmt.Errorf("error closing TCP connection to SRS: %w", tcpErr))
 	}
-	if udpErr := c.udpConnection.Close(); udpErr != nil {
+	if udpErr := c.currentUDPConnection().Close(); udpErr != nil {
 		err = errors.Join(err, fmt.Errorf("error closing UDP connection to SRS: %w", udpErr))
 	}
 	if err != nil {

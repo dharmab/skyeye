@@ -21,7 +21,7 @@ func (c *Client) sendPing() error {
 
 	tcpErr := c.Send(c.newMessage(types.MessagePing))
 
-	_, err := c.udpConnection.Write([]byte(guid))
+	_, err := c.currentUDPConnection().Write([]byte(guid))
 	if errors.Is(err, net.ErrClosed) {
 		logger.Warn().Msg("ping skipped due to closed connection")
 	} else if err != nil {

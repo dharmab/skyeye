@@ -75,7 +75,7 @@ func (c *Client) writePackets(packets []voice.Packet) {
 				Add(-frameLength / 2),
 		)
 		time.Sleep(delay)
-		_, err := c.udpConnection.Write(b)
+		_, err := c.currentUDPConnection().Write(b)
 		if errors.Is(err, net.ErrClosed) {
 			log.Error().Err(err).Msg("UDP connection closed during transmission")
 			return
