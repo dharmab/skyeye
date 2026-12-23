@@ -61,8 +61,6 @@ var scaler = &cobra.Command{
 	},
 }
 
-// playersSeenAt is the last time players were on frequency. It starts at process start, so that a restarted scaler
-// waits a full stop delay before sending "stop", instead of stopping a SkyEye instance that players are using.
 var playersSeenAt = time.Now()
 
 func init() {
