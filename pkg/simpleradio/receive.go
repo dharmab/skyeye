@@ -151,7 +151,11 @@ func (c *Client) receiveVoice(ctx context.Context, in <-chan []byte, out chan<- 
 							logger.Info().Msg("received transmission")
 							audio := make([]voice.Packet, len(receiver.buffer))
 							copy(audio, receiver.buffer)
-							out <- audio
+							select {
+							case out <- audio:
+							case <-ctx.Done():
+								return
+							}
 						} else {
 							logger.Info().Msg("discarding transmission below minimum size")
 						}
