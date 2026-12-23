@@ -1,0 +1,62 @@
+package simpleradio
+
+import (
+	"context"
+	"net"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+)
+
+// TestClientReconnectsAfterTCPReadError covers an SRS server restart. The restarted server closes the client's TCP
+// connection but keeps answering UDP pings, so the client must reconnect because of the TCP error alone.
+func TestClientReconnectsAfterTCPReadError(t *testing.T) {
+	t.Parallel()
+	listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = listener.Close() })
+
+	accepted := make(chan *net.TCPConn, 2)
+	go func() {
+		for {
+			conn, err := listener.AcceptTCP()
+			if err != nil {
+				return
+			}
+			accepted <- conn
+		}
+	}()
+
+	tcpConn, err := net.DialTCP("tcp", nil, listener.Addr().(*net.TCPAddr))
+	require.NoError(t, err)
+	udpConn, _ := newLoopbackUDP(t)
+	c := &Client{
+		address:       listener.Addr().String(),
+		tcpConnection: tcpConn,
+		udpConnection: udpConn,
+		lastPing:      time.Now(),
+	}
+
+	// The server drops the first connection, like an SRS server that restarted.
+	first := <-accepted
+	require.NoError(t, first.Close())
+
+	ctx, cancel := context.WithCancel(t.Context())
+	var wg sync.WaitGroup
+	wg.Go(func() { c.receiveTCP(ctx) })
+	wg.Go(func() { c.autoheal(ctx) })
+	t.Cleanup(func() {
+		cancel()
+		wg.Wait()
+		c.close()
+	})
+
+	select {
+	case second := <-accepted:
+		_ = second.Close()
+	case <-time.After(2 * pingInterval):
+		t.Fatal("client did not reconnect to the SRS server after the TCP connection was closed")
+	}
+}

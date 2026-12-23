@@ -157,21 +157,26 @@ func (c *Client) autoheal(ctx context.Context) {
 				defer c.lastPingLock.Unlock()
 				if time.Since(c.lastPing) > pingInterval*3 {
 					log.Warn().Msg("stopped receiving traffic from SRS server")
-
-					log.Warn().Msg("attempting to reconnect to SRS server")
-					if reconnectErr := c.reconnect(ctx); reconnectErr != nil {
-						log.Err(reconnectErr).Msg("failed to reconnect to SRS server")
-						return
-					}
-					if initErr := c.initialize(); initErr != nil {
-						log.Err(initErr).Msg("failed to reinitialize SRS client")
-						return
-					}
-					c.lastPing = time.Now()
+					c.heal(ctx)
 				}
 			}()
 		}
 	}
+}
+
+// heal reconnects to the SRS server and reinitializes the client. The caller must hold lastPingLock, which prevents
+// autoheal and receiveTCP from reconnecting at the same time.
+func (c *Client) heal(ctx context.Context) {
+	log.Warn().Msg("attempting to reconnect to SRS server")
+	if reconnectErr := c.reconnect(ctx); reconnectErr != nil {
+		log.Err(reconnectErr).Msg("failed to reconnect to SRS server")
+		return
+	}
+	if initErr := c.initialize(); initErr != nil {
+		log.Err(initErr).Msg("failed to reinitialize SRS client")
+		return
+	}
+	c.lastPing = time.Now()
 }
 
 // Run starts the SimpleRadio-Standalone client. It should be called exactly once.

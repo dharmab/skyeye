@@ -130,7 +130,11 @@ func (c *Client) receiveUDP(ctx context.Context, pingChan chan<- []byte, voiceCh
 
 // receiveTCP listens for incoming TCP messages and routes them to the appropriate handler.
 func (c *Client) receiveTCP(ctx context.Context) {
-	reader := bufio.NewReader(c.tcpConnection)
+	// autoheal replaces c.tcpConnection while holding lastPingLock.
+	c.lastPingLock.RLock()
+	connection := c.tcpConnection
+	c.lastPingLock.RUnlock()
+	reader := bufio.NewReader(connection)
 	for {
 		select {
 		case <-ctx.Done():
@@ -143,13 +147,25 @@ func (c *Client) receiveTCP(ctx context.Context) {
 					continue
 				}
 				log.Error().Err(err).Msg("error reading from SRS server TCP socket")
-				// Wait and try again in case it recovers by reconnecting
+				// Wait before reconnecting, so that a server which accepts and then closes each connection does not
+				// cause a busy loop.
 				select {
 				case <-ctx.Done():
 					return
 				case <-time.After(pingInterval):
 				}
-				reader = bufio.NewReader(c.tcpConnection)
+				// autoheal does not notice a broken TCP connection by itself, because a restarted SRS server closes
+				// the connection but keeps answering UDP pings.
+				func() {
+					c.lastPingLock.Lock()
+					defer c.lastPingLock.Unlock()
+					autohealReplacedConnection := c.tcpConnection != connection
+					if !autohealReplacedConnection {
+						c.heal(ctx)
+					}
+					connection = c.tcpConnection
+				}()
+				reader = bufio.NewReader(connection)
 				continue
 			}
 
