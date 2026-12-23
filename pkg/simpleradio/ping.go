@@ -13,30 +13,13 @@ import (
 // pingInterval is how often SRS pings should be sent.
 const pingInterval = 15 * time.Second
 
-// sendPings pings the SRS server at regular intervals.
-func (c *Client) sendPings(ctx context.Context) {
-	log.Info().Stringer("interval", pingInterval).Msg("starting pings")
-	c.SendPing()
-	ticker := time.NewTicker(pingInterval)
-	for {
-		select {
-		case <-ticker.C:
-			c.SendPing()
-		case <-ctx.Done():
-			log.Info().Msg("stopping SRS pings due to context cancelation")
-			return
-		}
-	}
-}
-
-// SendPing sends a single ping to the SRS server over both TCP and UDP.
-func (c *Client) SendPing() {
+// sendPing sends a single ping to the SRS server over both TCP and UDP. It returns an error if the TCP ping fails, and
+// logs UDP errors.
+func (c *Client) sendPing() error {
 	guid := c.clientInfo.GUID
 	logger := log.With().Str("GUID", string(guid)).Logger()
 
-	if err := c.Send(c.newMessage(types.MessagePing)); err != nil {
-		logger.Error().Err(err).Msg("error sending TCP ping")
-	}
+	tcpErr := c.Send(c.newMessage(types.MessagePing))
 
 	_, err := c.udpConnection.Write([]byte(guid))
 	if errors.Is(err, net.ErrClosed) {
@@ -44,6 +27,8 @@ func (c *Client) SendPing() {
 	} else if err != nil {
 		logger.Error().Err(err).Msg("error sending UDP ping")
 	}
+
+	return tcpErr
 }
 
 // receivePings listens for incoming UDP ping packets and logs them at DEBUG level.

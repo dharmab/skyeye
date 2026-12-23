@@ -138,45 +138,57 @@ func (c *Client) initialize() error {
 		receiver.reset()
 	}
 
-	c.SendPing()
+	if err := c.sendPing(); err != nil {
+		return fmt.Errorf("failed to send TCP ping: %w", err)
+	}
 
 	return nil
 }
 
-// autoheal attempts to reconnect and reinitialize the SRS client if it stops receiving traffic from the SRS server.
+// autoheal pings the SRS server at regular intervals. It reconnects and reinitializes the SRS client if a TCP ping
+// fails or if the client stops receiving UDP pings from the server.
 func (c *Client) autoheal(ctx context.Context) {
-	ticker := time.NewTicker(pingInterval / 3)
+	log.Info().Stringer("interval", pingInterval).Msg("starting pings")
+	ticker := time.NewTicker(pingInterval)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
+			log.Info().Msg("stopping SRS pings due to context cancelation")
 			return
 		case <-ticker.C:
 			func() {
 				c.lastPingLock.Lock()
 				defer c.lastPingLock.Unlock()
-				if time.Since(c.lastPing) > pingInterval*3 {
-					log.Warn().Msg("stopped receiving traffic from SRS server")
-					c.heal(ctx)
+				// A restarted SRS server closes the TCP connection but keeps answering UDP pings, so the client must
+				// check both. sendPing returns only TCP errors. A broken UDP connection is detected when UDP pings from
+				// the server stop.
+				tcpPingErr := c.sendPing()
+				tcpPingFailed := tcpPingErr != nil
+				stoppedReceivingPings := time.Since(c.lastPing) > pingInterval*3
+				if tcpPingFailed {
+					log.Warn().Err(tcpPingErr).Msg("failed to send TCP ping to SRS server")
 				}
+				if stoppedReceivingPings {
+					log.Warn().Msg("stopped receiving traffic from SRS server")
+				}
+				if !tcpPingFailed && !stoppedReceivingPings {
+					return
+				}
+
+				log.Warn().Msg("attempting to reconnect to SRS server")
+				if reconnectErr := c.reconnect(ctx); reconnectErr != nil {
+					log.Err(reconnectErr).Msg("failed to reconnect to SRS server")
+					return
+				}
+				if initErr := c.initialize(); initErr != nil {
+					log.Err(initErr).Msg("failed to reinitialize SRS client")
+					return
+				}
+				c.lastPing = time.Now()
 			}()
 		}
 	}
-}
-
-// heal reconnects to the SRS server and reinitializes the client. The caller must hold lastPingLock, which prevents
-// autoheal and receiveTCP from reconnecting at the same time.
-func (c *Client) heal(ctx context.Context) {
-	log.Warn().Msg("attempting to reconnect to SRS server")
-	if reconnectErr := c.reconnect(ctx); reconnectErr != nil {
-		log.Err(reconnectErr).Msg("failed to reconnect to SRS server")
-		return
-	}
-	if initErr := c.initialize(); initErr != nil {
-		log.Err(initErr).Msg("failed to reinitialize SRS client")
-		return
-	}
-	c.lastPing = time.Now()
 }
 
 // Run starts the SimpleRadio-Standalone client. It should be called exactly once.
@@ -191,10 +203,6 @@ func (c *Client) Run(ctx context.Context, wg *sync.WaitGroup) error {
 		return initErr
 	}
 
-	// We need to send pings to the server to keep our connection alive.
-	// The server won't send us any audio until it receives a ping from us.
-	wg.Go(func() { c.sendPings(ctx) })
-
 	udpPingRxChan := make(chan []byte, 0xF)
 	wg.Go(func() { c.receivePings(ctx, udpPingRxChan) })
 
@@ -207,6 +215,8 @@ func (c *Client) Run(ctx context.Context, wg *sync.WaitGroup) error {
 	wg.Go(func() { c.encodeVoice(ctx, voicePacketsTxChan) })
 	wg.Go(func() { c.transmitPackets(ctx, voicePacketsTxChan) })
 	wg.Go(func() { c.receiveUDP(ctx, udpPingRxChan, udpVoiceRxChan) })
+	// We need to send pings to the server to keep our connection alive.
+	// The server won't send us any audio until it receives a ping from us.
 	wg.Go(func() { c.autoheal(ctx) })
 
 	<-ctx.Done()

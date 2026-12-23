@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestClientReconnectsAfterTCPReadError covers an SRS server restart. The restarted server closes the client's TCP
-// connection but keeps answering UDP pings, so the client must reconnect because of the TCP error alone.
-func TestClientReconnectsAfterTCPReadError(t *testing.T) {
+// TestClientReconnectsAfterServerClosesTCPConnection covers an SRS server restart. The restarted server closes the
+// client's TCP connection but keeps answering UDP pings, so the client must reconnect because of the TCP error alone.
+func TestClientReconnectsAfterServerClosesTCPConnection(t *testing.T) {
 	t.Parallel()
 	listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	require.NoError(t, err)
@@ -39,8 +39,11 @@ func TestClientReconnectsAfterTCPReadError(t *testing.T) {
 		lastPing:      time.Now(),
 	}
 
-	// The server drops the first connection, like an SRS server that restarted.
+	// The server resets the first connection, like an SRS server that restarted. A linger of zero makes Close send a
+	// reset, so the client's next write fails, as it did in production with "An existing connection was forcibly
+	// closed by the remote host."
 	first := <-accepted
+	require.NoError(t, first.SetLinger(0))
 	require.NoError(t, first.Close())
 
 	ctx, cancel := context.WithCancel(t.Context())
