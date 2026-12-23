@@ -35,7 +35,8 @@ type Client struct {
 
 	// address is the address of the SRS server, including the port.
 	address string
-	// tcpConnection is the TCP connection to the SRS server used for messages.
+	// tcpConnection is the TCP connection to the SRS server used for messages. autoheal replaces it while holding
+	// lastPingLock, so other goroutines must read it with currentTCPConnection.
 	tcpConnection *net.TCPConn
 	// udpConnection is the UDP connection to the SRS server used for audio and pings.
 	udpConnection *net.UDPConn

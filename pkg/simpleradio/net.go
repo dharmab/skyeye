@@ -164,8 +164,7 @@ func (c *Client) receiveTCP(ctx context.Context) {
 	}
 }
 
-// currentTCPConnection returns the TCP connection to the SRS server. autoheal replaces the connection while holding
-// lastPingLock.
+// currentTCPConnection returns the TCP connection to the SRS server.
 func (c *Client) currentTCPConnection() *net.TCPConn {
 	c.lastPingLock.RLock()
 	defer c.lastPingLock.RUnlock()
