@@ -68,7 +68,11 @@ func (c *Client) reconnect(ctx context.Context) error {
 					return nil
 				}
 			}
-			time.Sleep(backoff)
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(backoff):
+			}
 			backoff = min(time.Duration(float64(backoff)*math.Sqrt2), time.Minute)
 
 			log.Error().Err(err).Stringer("retryIn", backoff).Msg("failed to reconnect to SRS server, retrying")
@@ -106,10 +110,18 @@ func (c *Client) receiveUDP(ctx context.Context, pingChan chan<- []byte, voiceCh
 					log.Debug().Int("bytes", n).Msg("UDP packet smaller than expected")
 				case n == types.GUIDLength:
 					// Ping packet
-					pingChan <- packet
+					select {
+					case pingChan <- packet:
+					case <-ctx.Done():
+						return
+					}
 				case n > types.GUIDLength:
 					// Voice packet
-					voiceChan <- packet
+					select {
+					case voiceChan <- packet:
+					case <-ctx.Done():
+						return
+					}
 				}
 			}
 		}
@@ -132,7 +144,11 @@ func (c *Client) receiveTCP(ctx context.Context) {
 				}
 				log.Error().Err(err).Msg("error reading from SRS server TCP socket")
 				// Wait and try again in case it recovers by reconnecting
-				time.Sleep(pingInterval)
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(pingInterval):
+				}
 				reader = bufio.NewReader(c.tcpConnection)
 				continue
 			}

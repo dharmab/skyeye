@@ -38,10 +38,15 @@ func (c *Client) decodeVoice(ctx context.Context, voicePacketsChan <-chan []voic
 				origin := types.GUID(voicePackets[0].OriginGUID)
 				name, _ := c.getPeerName(origin)
 				log.Info().Str("clientName", name).Int("len", len(transmissionPCM)).Msg("publishing received audio to receiving channel")
-				c.rxChan <- Transmission{
+				transmission := Transmission{
 					TraceID:    shortuuid.New(),
 					ClientName: name,
 					Audio:      transmissionPCM,
+				}
+				select {
+				case c.rxChan <- transmission:
+				case <-ctx.Done():
+					return
 				}
 			} else {
 				log.Debug().Msg("decoded transmission PCM is empty")
@@ -106,7 +111,11 @@ func (c *Client) encodeVoice(ctx context.Context, packetChan chan<- []voice.Pack
 				c.packetNumber++
 				txPackets = append(txPackets, voicePacket)
 			}
-			packetChan <- txPackets
+			select {
+			case packetChan <- txPackets:
+			case <-ctx.Done():
+				return
+			}
 		case <-ctx.Done():
 			log.Info().Msg("stopping voice encoder due to context cancellation")
 			return
