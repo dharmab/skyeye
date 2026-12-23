@@ -256,7 +256,7 @@ test: generate
 .PHONY: benchmark-whisper
 benchmark-whisper: whisper
 	test -n "$(SKYEYE_WHISPER_MODEL)"  # Set SKYEYE_WHISPER_MODEL to the absolute path to the model's .bin file
-	$(BUILD_VARS) $(GO) test -bench=. -run BenchmarkWhisperRecognizer ./pkg/recognizer
+	$(BUILD_VARS) $(GO) test $(BUILD_FLAGS) -bench=. -run BenchmarkWhisperRecognizer ./pkg/recognizer
 
 .PHONY: vet
 vet: generate
