@@ -99,7 +99,10 @@ func (db *contactDatabase) delete(id uint64) bool {
 
 	contact, ok := db.contacts[id]
 	if ok {
-		delete(db.callsignIdx[contact.Contact.Coalition], contact.Contact.Name)
+		idx := db.callsignIdx[contact.Contact.Coalition]
+		if idx[contact.Contact.Name] == id { // A player who reslots before their trackfile is marked faded would have a different ID
+			delete(idx, contact.Contact.Name)
+		}
 	}
 	delete(db.contacts, id)
 

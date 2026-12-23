@@ -122,6 +122,39 @@ func TestDeleteCleansIndex(t *testing.T) {
 	assert.False(t, ok, "deleted contact should not be findable by callsign")
 }
 
+func TestDeleteKeepsIndexOfRespawnedContact(t *testing.T) {
+	t.Parallel()
+	db := newContactDatabase()
+
+	// A player leaves their aircraft and respawns under the same name before the
+	// old aircraft's trackfile is deleted.
+	oldAircraft := trackfiles.New(trackfiles.Labels{
+		ID:        1,
+		Name:      "Eagle 11 | Cooper",
+		Coalition: coalitions.Blue,
+		ACMIName:  "FA-18C_hornet",
+	})
+	newAircraft := trackfiles.New(trackfiles.Labels{
+		ID:        2,
+		Name:      "Eagle 11 | Cooper",
+		Coalition: coalitions.Blue,
+		ACMIName:  "FA-18C_hornet",
+	})
+	db.set(oldAircraft)
+	db.set(newAircraft)
+
+	db.delete(1)
+
+	_, tf, ok := db.getByCallsignAndCoalititon("eagle 1 1", coalitions.Blue)
+	require.True(t, ok, "respawned contact should be findable by callsign after the old contact is deleted")
+	assert.Equal(t, uint64(2), tf.Contact.ID)
+
+	db.delete(2)
+
+	_, _, ok = db.getByCallsignAndCoalititon("eagle 1 1", coalitions.Blue)
+	assert.False(t, ok, "deleted contact should not be findable by callsign")
+}
+
 func TestGetByID(t *testing.T) {
 	t.Parallel()
 	db := newContactDatabase()
