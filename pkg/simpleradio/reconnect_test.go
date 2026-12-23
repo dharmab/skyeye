@@ -92,3 +92,52 @@ func TestSendPingDuringReconnect(t *testing.T) {
 	wg.Wait()
 	c.close()
 }
+
+// TestClientReconnectsAfterUDPPingFails checks that the client reconnects when it cannot send a UDP ping, without
+// waiting for UDP pings from the server to stop.
+func TestClientReconnectsAfterUDPPingFails(t *testing.T) {
+	t.Parallel()
+	listener, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = listener.Close() })
+
+	accepted := make(chan *net.TCPConn, 2)
+	go func() {
+		for {
+			conn, err := listener.AcceptTCP()
+			if err != nil {
+				return
+			}
+			accepted <- conn
+		}
+	}()
+
+	tcpConn, err := net.DialTCP("tcp", nil, listener.Addr().(*net.TCPAddr))
+	require.NoError(t, err)
+	first := <-accepted
+	t.Cleanup(func() { _ = first.Close() })
+	udpConn, _ := newLoopbackUDP(t)
+	require.NoError(t, udpConn.Close())
+	c := &Client{
+		address:       listener.Addr().String(),
+		tcpConnection: tcpConn,
+		udpConnection: udpConn,
+		lastPing:      time.Now(),
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	var wg sync.WaitGroup
+	wg.Go(func() { c.autoheal(ctx) })
+	t.Cleanup(func() {
+		cancel()
+		wg.Wait()
+		c.close()
+	})
+
+	select {
+	case second := <-accepted:
+		_ = second.Close()
+	case <-time.After(2 * pingInterval):
+		t.Fatal("client did not reconnect to the SRS server after a UDP ping failed")
+	}
+}

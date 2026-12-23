@@ -142,7 +142,7 @@ func (c *Client) initialize() error {
 	}
 
 	if err := c.sendPing(); err != nil {
-		return fmt.Errorf("failed to send TCP ping: %w", err)
+		return fmt.Errorf("failed to send ping: %w", err)
 	}
 
 	return nil
@@ -161,20 +161,19 @@ func (c *Client) autoheal(ctx context.Context) {
 			return
 		case <-ticker.C:
 			// A restarted SRS server closes the TCP connection but keeps answering UDP pings, so the client must
-			// check both. sendPing returns only TCP errors. A broken UDP connection is detected when UDP pings from
-			// the server stop.
-			tcpPingErr := c.sendPing()
-			tcpPingFailed := tcpPingErr != nil
+			// check for ping errors as well as for UDP pings from the server.
+			pingErr := c.sendPing()
+			pingFailed := pingErr != nil
 			c.lastPingLock.RLock()
 			stoppedReceivingPings := time.Since(c.lastPing) > pingInterval*3
 			c.lastPingLock.RUnlock()
-			if tcpPingFailed {
-				log.Warn().Err(tcpPingErr).Msg("failed to send TCP ping to SRS server")
+			if pingFailed {
+				log.Warn().Err(pingErr).Str("GUID", string(c.clientInfo.GUID)).Msg("failed to send ping to SRS server")
 			}
 			if stoppedReceivingPings {
 				log.Warn().Msg("stopped receiving traffic from SRS server")
 			}
-			if !tcpPingFailed && !stoppedReceivingPings {
+			if !pingFailed && !stoppedReceivingPings {
 				continue
 			}
 

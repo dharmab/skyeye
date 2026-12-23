@@ -3,7 +3,7 @@ package simpleradio
 import (
 	"context"
 	"errors"
-	"net"
+	"fmt"
 	"time"
 
 	"github.com/dharmab/skyeye/pkg/simpleradio/types"
@@ -13,22 +13,16 @@ import (
 // pingInterval is how often SRS pings should be sent.
 const pingInterval = 15 * time.Second
 
-// sendPing sends a single ping to the SRS server over both TCP and UDP. It returns an error if the TCP ping fails, and
-// logs UDP errors.
+// sendPing sends a single ping to the SRS server over both TCP and UDP. It returns an error if either ping fails.
 func (c *Client) sendPing() error {
-	guid := c.clientInfo.GUID
-	logger := log.With().Str("GUID", string(guid)).Logger()
-
-	tcpErr := c.Send(c.newMessage(types.MessagePing))
-
-	_, err := c.currentUDPConnection().Write([]byte(guid))
-	if errors.Is(err, net.ErrClosed) {
-		logger.Warn().Msg("ping skipped due to closed connection")
-	} else if err != nil {
-		logger.Error().Err(err).Msg("error sending UDP ping")
+	var err error
+	if tcpErr := c.Send(c.newMessage(types.MessagePing)); tcpErr != nil {
+		err = errors.Join(err, fmt.Errorf("failed to send TCP ping: %w", tcpErr))
 	}
-
-	return tcpErr
+	if _, udpErr := c.currentUDPConnection().Write([]byte(c.clientInfo.GUID)); udpErr != nil {
+		err = errors.Join(err, fmt.Errorf("failed to send UDP ping: %w", udpErr))
+	}
+	return err
 }
 
 // receivePings listens for incoming UDP ping packets and logs them at DEBUG level.
