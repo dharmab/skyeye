@@ -125,15 +125,21 @@ func (c *Client) receiveVoice(ctx context.Context, in <-chan []byte, out chan<- 
 				}
 			}
 
-			for radio, receiver := range c.receivers {
-				for _, frequency := range packet.Frequencies {
-					testRadio := types.Radio{
-						Frequency:   frequency.Frequency,
-						Modulation:  types.Modulation(frequency.Modulation),
-						IsEncrypted: frequency.Encryption != 0,
-					}
+			// A transmission on several of our frequencies arrives as one packet listing all of them. Buffer it in only
+			// one receiver, otherwise the transmission is published once per frequency. Looping over the packet's
+			// frequencies first sends every packet of a transmission to the same receiver, because map iteration
+			// order is random.
+		route:
+			for _, frequency := range packet.Frequencies {
+				testRadio := types.Radio{
+					Frequency:   frequency.Frequency,
+					Modulation:  types.Modulation(frequency.Modulation),
+					IsEncrypted: frequency.Encryption != 0,
+				}
+				for radio, receiver := range c.receivers {
 					if testRadio.IsSameFrequency(radio) {
 						receiver.receive(packet)
+						break route
 					}
 				}
 			}
