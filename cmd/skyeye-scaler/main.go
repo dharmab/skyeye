@@ -61,7 +61,7 @@ var scaler = &cobra.Command{
 	},
 }
 
-var playersSeenAt time.Time
+var playersSeenAt = time.Now()
 
 func init() {
 	logLevelFlag := cli.NewEnum(&logLevel, "Level", "info", "error", "warn", "info", "debug", "trace")
