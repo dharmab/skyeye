@@ -35,10 +35,13 @@ type Client struct {
 
 	// address is the address of the SRS server, including the port.
 	address string
-	// tcpConnection is the TCP connection to the SRS server used for messages.
+	// tcpConnection is the TCP connection to the SRS server used for messages. Read it with currentTCPConnection.
 	tcpConnection *net.TCPConn
-	// udpConnection is the UDP connection to the SRS server used for audio and pings.
+	// udpConnection is the UDP connection to the SRS server used for audio and pings. Read it with
+	// currentUDPConnection.
 	udpConnection *net.UDPConn
+	// connectionsLock guards tcpConnection and udpConnection, which autoheal replaces when it reconnects.
+	connectionsLock sync.RWMutex
 
 	// clientInfo is the client information for this client. It is what players will see in the SRS client list, and in
 	/// the in-game overlay when this client transmits.
@@ -138,38 +141,54 @@ func (c *Client) initialize() error {
 		receiver.reset()
 	}
 
-	c.SendPing()
+	if err := c.sendPing(); err != nil {
+		return fmt.Errorf("failed to send ping: %w", err)
+	}
 
 	return nil
 }
 
-// autoheal attempts to reconnect and reinitialize the SRS client if it stops receiving traffic from the SRS server.
+// autoheal pings the SRS server at regular intervals. It reconnects and reinitializes the SRS client if a TCP ping
+// fails or if the client stops receiving UDP pings from the server.
 func (c *Client) autoheal(ctx context.Context) {
-	ticker := time.NewTicker(pingInterval / 3)
+	log.Info().Stringer("interval", pingInterval).Msg("starting pings")
+	ticker := time.NewTicker(pingInterval)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
+			log.Info().Msg("stopping SRS pings due to context cancelation")
 			return
 		case <-ticker.C:
-			func() {
-				c.lastPingLock.Lock()
-				defer c.lastPingLock.Unlock()
-				if time.Since(c.lastPing) > pingInterval*3 {
-					log.Warn().Msg("stopped receiving traffic from SRS server")
+			// A restarted SRS server closes the TCP connection but keeps answering UDP pings, so the client must
+			// check for ping errors as well as for UDP pings from the server.
+			pingErr := c.sendPing()
+			pingFailed := pingErr != nil
+			c.lastPingLock.RLock()
+			stoppedReceivingPings := time.Since(c.lastPing) > pingInterval*3
+			c.lastPingLock.RUnlock()
+			if pingFailed {
+				log.Warn().Err(pingErr).Str("GUID", string(c.clientInfo.GUID)).Msg("failed to send ping to SRS server")
+			}
+			if stoppedReceivingPings {
+				log.Warn().Msg("stopped receiving traffic from SRS server")
+			}
+			if !pingFailed && !stoppedReceivingPings {
+				continue
+			}
 
-					log.Warn().Msg("attempting to reconnect to SRS server")
-					if reconnectErr := c.reconnect(ctx); reconnectErr != nil {
-						log.Err(reconnectErr).Msg("failed to reconnect to SRS server")
-						return
-					}
-					if initErr := c.initialize(); initErr != nil {
-						log.Err(initErr).Msg("failed to reinitialize SRS client")
-						return
-					}
-					c.lastPing = time.Now()
-				}
-			}()
+			log.Warn().Msg("attempting to reconnect to SRS server")
+			if reconnectErr := c.reconnect(ctx); reconnectErr != nil {
+				log.Err(reconnectErr).Msg("failed to reconnect to SRS server")
+				continue
+			}
+			if initErr := c.initialize(); initErr != nil {
+				log.Err(initErr).Msg("failed to reinitialize SRS client")
+				continue
+			}
+			c.lastPingLock.Lock()
+			c.lastPing = time.Now()
+			c.lastPingLock.Unlock()
 		}
 	}
 }
@@ -186,10 +205,6 @@ func (c *Client) Run(ctx context.Context, wg *sync.WaitGroup) error {
 		return initErr
 	}
 
-	// We need to send pings to the server to keep our connection alive.
-	// The server won't send us any audio until it receives a ping from us.
-	wg.Go(func() { c.sendPings(ctx) })
-
 	udpPingRxChan := make(chan []byte, 0xF)
 	wg.Go(func() { c.receivePings(ctx, udpPingRxChan) })
 
@@ -202,6 +217,8 @@ func (c *Client) Run(ctx context.Context, wg *sync.WaitGroup) error {
 	wg.Go(func() { c.encodeVoice(ctx, voicePacketsTxChan) })
 	wg.Go(func() { c.transmitPackets(ctx, voicePacketsTxChan) })
 	wg.Go(func() { c.receiveUDP(ctx, udpPingRxChan, udpVoiceRxChan) })
+	// We need to send pings to the server to keep our connection alive.
+	// The server won't send us any audio until it receives a ping from us.
 	wg.Go(func() { c.autoheal(ctx) })
 
 	<-ctx.Done()
@@ -221,10 +238,10 @@ func (c *Client) getPeerName(guid types.GUID) (string, bool) {
 // close the client's connections. Should be called after the autoheal goroutine has completed.
 func (c *Client) close() {
 	var err error
-	if tcpErr := c.tcpConnection.Close(); tcpErr != nil {
+	if tcpErr := c.currentTCPConnection().Close(); tcpErr != nil {
 		err = errors.Join(err, fmt.Errorf("error closing TCP connection to SRS: %w", tcpErr))
 	}
-	if udpErr := c.udpConnection.Close(); udpErr != nil {
+	if udpErr := c.currentUDPConnection().Close(); udpErr != nil {
 		err = errors.Join(err, fmt.Errorf("error closing UDP connection to SRS: %w", udpErr))
 	}
 	if err != nil {

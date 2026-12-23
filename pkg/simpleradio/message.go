@@ -21,7 +21,7 @@ func (c *Client) Send(message types.Message) error {
 		return fmt.Errorf("failed to marshal message to JSON: %w", err)
 	}
 	b = append(b, byte('\n'))
-	_, err = c.tcpConnection.Write(b)
+	_, err = c.currentTCPConnection().Write(b)
 	if err != nil {
 		return fmt.Errorf("failed to write message: %w", err)
 	}

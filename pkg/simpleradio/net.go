@@ -26,6 +26,8 @@ func (c *Client) connectTCP() error {
 	if err != nil {
 		return fmt.Errorf("failed to connect to data socket: %w", err)
 	}
+	c.connectionsLock.Lock()
+	defer c.connectionsLock.Unlock()
 	c.tcpConnection = connection
 	return nil
 }
@@ -41,6 +43,8 @@ func (c *Client) connectUDP() error {
 	if err != nil {
 		return fmt.Errorf("failed to connect to UDP socket: %w", err)
 	}
+	c.connectionsLock.Lock()
+	defer c.connectionsLock.Unlock()
 	c.udpConnection = connection
 	return nil
 }
@@ -57,11 +61,11 @@ func (c *Client) reconnect(ctx context.Context) error {
 			return ctx.Err()
 		default:
 			log.Info().Msg("attempting to reconnect to SRS server")
-			_ = c.tcpConnection.Close()
+			_ = c.currentTCPConnection().Close()
 			err = c.connectTCP()
 			if err == nil {
 				log.Info().Msg("successfully reconnected to SRS server over TCP")
-				_ = c.udpConnection.Close()
+				_ = c.currentUDPConnection().Close()
 				err = c.connectUDP()
 				if err == nil {
 					log.Info().Msg("successfully reconnected to SRS server over UDP")
@@ -89,7 +93,7 @@ func (c *Client) receiveUDP(ctx context.Context, pingChan chan<- []byte, voiceCh
 			return
 		default:
 			buf := make([]byte, 1500)
-			n, err := c.udpConnection.Read(buf)
+			n, err := c.currentUDPConnection().Read(buf)
 			switch {
 			case errors.Is(err, net.ErrClosed):
 				if ctx.Err() == nil {
@@ -130,7 +134,7 @@ func (c *Client) receiveUDP(ctx context.Context, pingChan chan<- []byte, voiceCh
 
 // receiveTCP listens for incoming TCP messages and routes them to the appropriate handler.
 func (c *Client) receiveTCP(ctx context.Context) {
-	reader := bufio.NewReader(c.tcpConnection)
+	reader := bufio.NewReader(c.currentTCPConnection())
 	for {
 		select {
 		case <-ctx.Done():
@@ -149,7 +153,7 @@ func (c *Client) receiveTCP(ctx context.Context) {
 					return
 				case <-time.After(pingInterval):
 				}
-				reader = bufio.NewReader(c.tcpConnection)
+				reader = bufio.NewReader(c.currentTCPConnection())
 				continue
 			}
 
@@ -162,4 +166,18 @@ func (c *Client) receiveTCP(ctx context.Context) {
 			}
 		}
 	}
+}
+
+// currentTCPConnection returns the TCP connection to the SRS server.
+func (c *Client) currentTCPConnection() *net.TCPConn {
+	c.connectionsLock.RLock()
+	defer c.connectionsLock.RUnlock()
+	return c.tcpConnection
+}
+
+// currentUDPConnection returns the UDP connection to the SRS server.
+func (c *Client) currentUDPConnection() *net.UDPConn {
+	c.connectionsLock.RLock()
+	defer c.connectionsLock.RUnlock()
+	return c.udpConnection
 }
