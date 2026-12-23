@@ -92,8 +92,8 @@ func run() error {
 	cli.SetupZerolog(logLevel, logFormat)
 	log.Info().Msg("Starting SkyEye Autoscaler")
 
-	if stopDelay > scaleInterval {
-		log.Fatal().Msg("stop-delay must be shorter than scale-interval")
+	if stopDelay < scaleInterval {
+		log.Fatal().Msg("stop-delay must not be shorter than scale-interval")
 	}
 
 	parsedFrequencies := cli.LoadFrequencies(srsFrequencies)
