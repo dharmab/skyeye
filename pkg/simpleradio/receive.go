@@ -98,13 +98,10 @@ const maxRxPackets = int(MaxTransmissionDuration / frameLength)
 // thrashing due to transmissions too short to contain any useful content.
 const minRxDuration = 1 * time.Second // 1s is whisper.cpp's minimum duration, it errors for any samples shorter than this.
 
-// receiverFor returns the receiver that should buffer the packet, or nil if the client doesn't listen on any of the
-// packet's frequencies.
-//
-// A transmission on several of our frequencies arrives as one packet that lists all of them. Only one receiver may
-// buffer it, otherwise the transmission is published once per frequency. Looping over the packet's frequencies first
-// sends every packet of a transmission to the same receiver. Looping over the receivers first would choose by random
-// map order.
+// receiverFor returns the receiver that should buffer the packet, or nil if the
+// client doesn't listen on any of the packet's frequencies. This prevents us
+// publishing a single transmission multiple times if it was broadcast on
+// multiple radios.
 func (c *Client) receiverFor(packet *voice.Packet) *receiver {
 	for _, frequency := range packet.Frequencies {
 		packetRadio := types.Radio{
