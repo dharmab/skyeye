@@ -11,7 +11,7 @@ require (
 	github.com/dharmab/collections v1.0.0
 	github.com/dharmab/goacmi/v2 v2.0.1
 	github.com/dharmab/numwords v1.0.1
-	github.com/ggerganov/whisper.cpp/bindings/go v0.0.0-20260319084013-9386f2394010
+	github.com/ggerganov/whisper.cpp/bindings/go v0.0.0-20261123101153-96ec4d9823e9
 	github.com/go-audio/aiff v1.1.0
 	github.com/gofrs/flock v0.13.1
 	github.com/gopxl/beep/v2 v2.0.3

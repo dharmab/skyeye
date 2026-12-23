@@ -114,6 +114,19 @@ func TestParserDeclare(t *testing.T) {
 			},
 		},
 		{
+			// whisper.cpp v1.9.6 with ggml-small.en.bin transcribes pkg/recognizer/testdata/declare.wav this way.
+			text: "ANYFACE, CHAOS 11, DECLARE BULZYE 076 44 3000.",
+			expected: &brevity.DeclareRequest{
+				Callsign: "chaos 1 1",
+				Bullseye: brevity.NewBullseye(
+					bearings.NewMagneticBearing(76*unit.Degree),
+					44*unit.NauticalMile,
+				),
+				Altitude: 3000 * unit.Foot,
+				Track:    brevity.UnknownDirection,
+			},
+		},
+		{
 			text: "anyface, dog one one, declare, bullseye 075-26-2000",
 			expected: &brevity.DeclareRequest{
 				Callsign: "dog 1 1",
