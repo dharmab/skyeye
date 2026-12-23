@@ -147,8 +147,6 @@ func (c *Client) receiveTCP(ctx context.Context) {
 					continue
 				}
 				log.Error().Err(err).Msg("error reading from SRS server TCP socket")
-				// Wait before reconnecting, so that a server which accepts and then closes each connection does not
-				// cause a busy loop.
 				select {
 				case <-ctx.Done():
 					return
