@@ -98,6 +98,29 @@ const maxRxPackets = int(MaxTransmissionDuration / frameLength)
 // thrashing due to transmissions too short to contain any useful content.
 const minRxDuration = 1 * time.Second // 1s is whisper.cpp's minimum duration, it errors for any samples shorter than this.
 
+// receiverFor returns the receiver that should buffer the packet, or nil if the client doesn't listen on any of the
+// packet's frequencies.
+//
+// A transmission on several of our frequencies arrives as one packet that lists all of them. Only one receiver may
+// buffer it, otherwise the transmission is published once per frequency. Looping over the packet's frequencies first
+// sends every packet of a transmission to the same receiver. Looping over the receivers first would choose by random
+// map order.
+func (c *Client) receiverFor(packet *voice.Packet) *receiver {
+	for _, frequency := range packet.Frequencies {
+		packetRadio := types.Radio{
+			Frequency:   frequency.Frequency,
+			Modulation:  types.Modulation(frequency.Modulation),
+			IsEncrypted: frequency.Encryption != 0,
+		}
+		for radio, receiver := range c.receivers {
+			if packetRadio.IsSameFrequency(radio) {
+				return receiver
+			}
+		}
+	}
+	return nil
+}
+
 // receiveVoice listens for incoming UDP voice packets, decodes them into VoicePacket structs, and routes them to the out channel for audio decoding.
 func (c *Client) receiveVoice(ctx context.Context, in <-chan []byte, out chan<- []voice.Packet) {
 	// t is a ticker which triggers the check for the end of a transmission.
@@ -125,23 +148,8 @@ func (c *Client) receiveVoice(ctx context.Context, in <-chan []byte, out chan<- 
 				}
 			}
 
-			// A transmission on several of our frequencies arrives as one packet listing all of them. Buffer it in only
-			// one receiver, otherwise the transmission is published once per frequency. Looping over the packet's
-			// frequencies first sends every packet of a transmission to the same receiver, because map iteration
-			// order is random.
-		route:
-			for _, frequency := range packet.Frequencies {
-				testRadio := types.Radio{
-					Frequency:   frequency.Frequency,
-					Modulation:  types.Modulation(frequency.Modulation),
-					IsEncrypted: frequency.Encryption != 0,
-				}
-				for radio, receiver := range c.receivers {
-					if testRadio.IsSameFrequency(radio) {
-						receiver.receive(packet)
-						break route
-					}
-				}
+			if receiver := c.receiverFor(packet); receiver != nil {
+				receiver.receive(packet)
 			}
 		case <-t.C:
 			// Check if everyone has stopped talking.
