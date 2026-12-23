@@ -7,14 +7,16 @@ import (
 	"github.com/dharmab/skyeye/pkg/simpleradio/types"
 	"github.com/dharmab/skyeye/pkg/simpleradio/voice"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const testOriginGUID = "OriginGUID000000000000"
 
 var testThirdRadio = types.Radio{Frequency: 30_000_000, Modulation: types.ModulationFM}
 
-// TestReceiveVoicePublishedTransmissions checks how many transmissions receiveVoice publishes for a transmission sent
-// on the given radios, when the client listens on testRadio, testOtherRadio and testThirdRadio.
+// TestReceiveVoicePublishedTransmissions checks that receiveVoice publishes a transmission sent on the given radios the
+// expected number of times, each with every packet, when the client listens on testRadio, testOtherRadio and
+// testThirdRadio.
 func TestReceiveVoicePublishedTransmissions(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -52,7 +54,10 @@ func TestReceiveVoicePublishedTransmissions(t *testing.T) {
 
 			// Wait for the end of the transmission to be detected and every receiver to be flushed.
 			time.Sleep(maxRxGap + 500*time.Millisecond)
-			assert.Len(t, out, test.expected)
+			require.Len(t, out, test.expected)
+			for range test.expected {
+				assert.Len(t, <-out, packets, "published transmission is missing packets")
+			}
 		})
 	}
 }
