@@ -240,6 +240,13 @@ YELLOW 13: "Goliath Yellow One Three bogey"
 GOLIATH: "Yellow One Three, group BRAA 188/45, 8000, hot, hostile, Eagle"
 ```
 
+If the threat is within 5 nautical miles, you may receive the bearing as a cardinal direction:
+
+```
+BOLT 11: "Wizard Bolt One One bogey dope"
+WIZARD: "Bolt One One, threat north 3, 10000, track south, hostile, Flanker"
+```
+
 Tips:
 
 - Make this request repeatedly during a BVR timeline to build and maintain situational awareness.
@@ -402,6 +409,10 @@ WIZARD: RAVEN Three One, threat BRAA 070/20, 1000, hot, hostile, 2 contacts, Fis
 
 ```
 GALAXY: HITMAN One One, threat bullseye 040/96, 10000, track south, hostile, 2 contacts, Flanker.
+```
+
+```
+WIZARD: BOLT One One, threat north 3, 10000, track south, hostile, Flanker.
 ```
 
 ### MERGED
