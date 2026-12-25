@@ -60,6 +60,19 @@ func (c *Composer) composeGroup(group brevity.Group) (response NaturalLanguageRe
 		if isTrackKnown {
 			response.WriteBothf(", track %s", group.Track())
 		}
+	} else if group.BRAA() != nil && group.BRAA().Range() <= brevity.MergeExitDistance {
+		// Within 5 nautical miles, use cardinal direction and track direction instead of bearing and aspect.
+		// Reference: ATP 3-52.4 (October 2026) Chapter V section 17.
+		response.WriteBothf(
+			"%s %s %d, %s",
+			label,
+			brevity.TrackFromBearing(group.BRAA().Bearing()),
+			int(group.BRAA().Range().NauticalMiles()),
+			c.composeAltitudeStacks(group.BRAA().Stacks(), group.Declaration()),
+		)
+		if isTrackKnown {
+			response.WriteBothf(", track %s", group.Track())
+		}
 	} else if group.BRAA() != nil {
 		braa := c.composeBRAA(group.BRAA(), group.Declaration())
 		response.Write(
