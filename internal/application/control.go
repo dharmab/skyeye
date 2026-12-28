@@ -39,6 +39,9 @@ func (a *Application) handleRequest(ctx context.Context, r any) {
 		a.controller.HandleBogeyDope(ctx, request)
 	case *brevity.CheckInRequest:
 		a.controller.HandleCheckIn(ctx, request)
+	case *brevity.CommitRequest:
+		logger.Info().Str("callsign", request.Callsign).Msg("ignoring COMMIT")
+		a.trace(ctx)
 	case *brevity.DeclareRequest:
 		a.controller.HandleDeclare(ctx, request)
 	case *brevity.PictureRequest:

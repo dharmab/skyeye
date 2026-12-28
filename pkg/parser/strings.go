@@ -22,10 +22,16 @@ const (
 // isSimilar returns true if the two strings have a similarity score greater
 // than similarityThreshold using the Levenshtein distance algorithm.
 func isSimilar(a, b string) bool {
+	return similarity(a, b) > similarityThreshold
+}
+
+// similarity returns the case-insensitive Levenshtein similarity score of the
+// two strings, from 0.0 (nothing in common) to 1.0 (equal).
+func similarity(a, b string) float32 {
 	v, err := fuzz.StringsSimilarity(strings.ToLower(a), strings.ToLower(b), fuzz.Levenshtein)
 	if err != nil {
 		log.Error().Err(err).Str("a", a).Str("b", b).Msg("failed to calculate similarity")
-		return false
+		return 0
 	}
-	return v > similarityThreshold
+	return v
 }
