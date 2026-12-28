@@ -2,6 +2,7 @@
 package parser
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/dharmab/numwords"
@@ -61,6 +62,13 @@ const (
 	strobe     string = "strobe"
 	tripwire   string = "tripwire"
 	vector     string = "vector"
+)
+
+const (
+	// comm is an alias of radioCheck.
+	comm string = "comm"
+	// commit is unimplemented but ignored for roleplaying purposes.
+	commit string = "commit"
 )
 
 var requestWords = []string{radioCheck, alphaCheck, bogeyDope, declare, picture, spiked, strobe, snaplock, tripwire, shopping, vector}
@@ -126,6 +134,15 @@ func (p *Parser) parseRequestWithArgs(requestWord, pilotCallsign string, request
 	return &brevity.UnableToUnderstandRequest{Callsign: pilotCallsign}
 }
 
+// isCommit returns true if the field matches COMMIT more closely than COMM.
+func isCommit(field string) bool {
+	commitSimilarity := similarity(field, commit)
+	// The threshold is inclusive so that "committing" matches.
+	isSimilarToCommit := commitSimilarity >= similarityThreshold
+	isCloserToCommit := commitSimilarity > similarity(field, comm)
+	return isSimilarToCommit && isCloserToCommit
+}
+
 func findRequestWord(fields []string) (string, int, bool) {
 	for i, field := range fields {
 		field = strings.TrimPrefix(field, "request")
@@ -178,6 +195,8 @@ func (p *Parser) Parse(tx string) any {
 	}
 	logger.Debug().Msg("parsing text")
 	tx = normalize.Normalize(tx)
+	// This check must run before the replacements, which change "commit" to "radioit".
+	containsCommit := slices.ContainsFunc(strings.Fields(tx), isCommit)
 	for _, replacement := range replacements {
 		tx = strings.ReplaceAll(tx, replacement.Original, replacement.Normal)
 	}
@@ -227,6 +246,11 @@ func (p *Parser) Parse(tx string) any {
 		logger.Debug().Msg("found pilot callsign")
 	} else {
 		logger.Trace().Msg("no pilot callsign found")
+	}
+
+	if containsCommit {
+		logger.Debug().Msg("found COMMIT")
+		return &brevity.CommitRequest{Callsign: pilotCallsign}
 	}
 
 	if !ok {
