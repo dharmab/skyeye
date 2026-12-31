@@ -60,6 +60,7 @@ var (
 	whisperModelPath              string
 	recognizerLockPath            string
 	openAIAPIKey                  string
+	mistralAPIKey                 string
 	voiceName                     string
 	useSystemVoice                bool
 	mute                          bool
@@ -131,11 +132,12 @@ func init() {
 	skyeye.Flags().Var(coalitionFlag, "coalition", "GCI coalition (blue, red)")
 
 	// Speech-to-text
-	recognizerFlag := cli.NewEnum(&recognizerName, "Recognizer", string(conf.WhisperLocal), string(conf.WhisperAPI), string(conf.GPT4o), string(conf.GPT4oMini))
+	recognizerFlag := cli.NewEnum(&recognizerName, "Recognizer", string(conf.WhisperLocal), string(conf.WhisperAPI), string(conf.GPT4o), string(conf.GPT4oMini), string(conf.VoxtralMiniAPI))
 	skyeye.Flags().Var(recognizerFlag, "recognizer", "Speech-to-text recognizer to use")
 	skyeye.Flags().StringVar(&whisperModelPath, "whisper-model", "", "Path to whisper.cpp model")
 	skyeye.Flags().StringVar(&openAIAPIKey, "openai-api-key", "", "API key for OpenAPI AI")
-	skyeye.MarkFlagsOneRequired("whisper-model", "openai-api-key")
+	skyeye.Flags().StringVar(&mistralAPIKey, "mistral-api-key", "", "API key for Mistral AI")
+	skyeye.MarkFlagsOneRequired("whisper-model", "openai-api-key", "mistral-api-key")
 	skyeye.Flags().StringVar(&recognizerLockPath, "recognizer-lock-path", "", "Path to lock file for concurrent speech-to-text when using multiple instances")
 
 	// Text-to-speech
@@ -429,6 +431,9 @@ func run(_ *cobra.Command, _ []string) {
 	log.Info().Msg("loading configuration")
 	coalition := loadCoalition()
 	whisperModel := loadWhisperModel()
+	if recognizerName == string(conf.VoxtralMiniAPI) && mistralAPIKey == "" {
+		log.Fatal().Msg("mistral-api-key is required when recognizer is set to " + string(conf.VoxtralMiniAPI))
+	}
 	rando := randomizer()
 	voice := loadVoice(rando)
 	callsign := loadCallsign(rando)
@@ -458,6 +463,7 @@ func run(_ *cobra.Command, _ []string) {
 		RecognizerLock:                recognizerLock,
 		WhisperModel:                  whisperModel,
 		OpenAIAPIKey:                  openAIAPIKey,
+		MistralAPIKey:                 mistralAPIKey,
 		Voice:                         voice,
 		UseSystemVoice:                useSystemVoice,
 		VoiceLock:                     voiceLock,

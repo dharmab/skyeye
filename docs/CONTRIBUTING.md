@@ -80,7 +80,7 @@ Install [DCS-SRS](http://dcssimpleradio.com/). This can be on a different comput
 
 Launch the DCS server and SRS server. Load a mission on the DCS server.
 
-You will need to download an OpenAI Whisper model, or use the OpenAI API. Downloading and using a local model is free, but performance intensive. Using the OpenAI API requires payment to OpenAI.
+You will need to download an OpenAI Whisper model, or use the OpenAI API or Mistral API. Downloading and using a local model is free, but performance intensive. Using a cloud API requires payment to the API provider.
 
 ### Using a Local Model
 

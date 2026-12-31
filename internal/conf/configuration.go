@@ -16,10 +16,11 @@ import (
 type Recognizer string
 
 const (
-	WhisperLocal Recognizer = "openai-whisper-local"
-	WhisperAPI   Recognizer = "openai-whisper-api"
-	GPT4o        Recognizer = "openai-gpt4o"
-	GPT4oMini    Recognizer = "openai-gpt4o-mini"
+	WhisperLocal   Recognizer = "openai-whisper-local"
+	WhisperAPI     Recognizer = "openai-whisper-api"
+	GPT4o          Recognizer = "openai-gpt4o"
+	GPT4oMini      Recognizer = "openai-gpt4o-mini"
+	VoxtralMiniAPI Recognizer = "mistral-voxtral-mini-api"
 )
 
 // Configuration for the SkyEye application.
@@ -63,10 +64,12 @@ type Configuration struct {
 	Recognizer Recognizer
 	// RecognizerLock is a file-based lock to control multiple instances running the recognizer at the same time.
 	RecognizerLock *flock.Flock
-	// WhisperModel is a whisper.cpp model used for Speech To Text. It may be nil if OpenAI API transcription is configured.
+	// WhisperModel is a whisper.cpp model used for Speech To Text. It may be nil if cloud transcription is configured.
 	WhisperModel *whisper.Model
-	// OpenAIAPIKey is the API key for the OpenAI API. It may be empty if local transcription is configured.
+	// OpenAIAPIKey is the API key for the OpenAI API. It may be empty if an OpenAI API recognizer is not configured.
 	OpenAIAPIKey string
+	// MistralAPIKey is the API key for the Mistral API. It may be empty if a Mistral API recognizer is not configured.
+	MistralAPIKey string
 	// Voice is the voice used for SRS transmissions
 	Voice voices.Voice
 	// UseSystemVoice controls whether to use the System Voice on macOS. This allows use of current Siri voices,

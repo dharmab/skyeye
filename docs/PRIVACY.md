@@ -12,6 +12,7 @@ flowchart TD
     tacview -->|gameplay data| skyeye[SkyEye]
     srs[SRS Server] <-->|audio and radio data| skyeye
     skyeye <-.->|audio data| openai["OpenAI Platform (optional)"]
+    skyeye <-.->|audio data| mistral["Mistral API (optional)"]
     player[You] <-->|gameplay| dcs
     player <-->|voice| src[SRS Client]
     src <-->|audio and radio data| srs
@@ -54,7 +55,11 @@ In order to function, SkyEye temporarily buffers audio data from SRS broadcast o
 
 If local speech recognition is used, the audio data is used as input to an AI model within SkyEye's internal memory. This audio data is discarded immediately after it is transcribed into text, usually within seconds. The audio is never saved to disk or to a database.
 
-If cloud-based speech recognition is used, the audio data is sent over the Internet to the OpenAI Audio Transcription API. The data is sent over an encrypted connection. OpenAI's servers then perform the audio transcription and send the transcribed text back to SkyEye over the same encrypted connection. Please read [OpenAI's Enterprise Privacy Policy](https://openai.com/enterprise-privacy/) for more information on how OpenAI handles data within their API.
+If cloud-based speech recognition is used, the audio data is sent over the Internet to either the OpenAI Audio Transcription API or the Mistral audio transcription API. The server administrator chooses which API to use. The data is sent over an encrypted connection. The API provider's servers then perform the audio transcription and send the transcribed text back to SkyEye over the same encrypted connection.
+
+If the OpenAI API is used, please read [OpenAI's Enterprise Privacy Policy](https://openai.com/enterprise-privacy/) for more information on how OpenAI handles data within their API.
+
+If the Mistral API is used, please read [Mistral's Commercial Terms of Service](https://legal.mistral.ai/terms/commercial-terms-of-service) for more information on how Mistral handles data within their API.
 
 SkyEye outputs logs so server operators and developers can troubleshoot and improve SkyEye. The logs may be stored as long as the operator of the SkyEye server chooses to do so. These logs may include:
 

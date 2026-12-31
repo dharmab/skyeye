@@ -27,9 +27,11 @@
 # more intense system requirements.
 # Choose "openai-whisper-api" to use the OpenAI API for speech recognition,
 # which requires paying OpenAI for credits.
-# See docs/ADMIN.md for more details and advantages and disadvantages of each.
+# Choose "mistral-voxtral-mini-api" to use the Mistral API for speech recognition,
+# which requires paying Mistral for credits.
 # "openai-gpt4o" and "openai-gpt4o-mini" are also valid, but are not recommended
 # at this time due to higher error rates than Whisper.
+# See docs/ADMIN.md for more details and advantages and disadvantages of each.
 #recognizer: openai-whisper-local
 #
 # If you chose local speech recogntion, SkyEye requires a whisper.cpp model from
@@ -54,6 +56,11 @@
 # If you chose the OpenAI API for cloud-based speech recognition, you need to
 # provide an API key. You can get an API key at https://openai.com/api.
 #openai-api-key: apikeygoeshere
+#
+# If you chose the Mistral API for cloud-based speech recognition, you need to
+# provide an API key. You can get an API key at
+# https://console.mistral.ai/api-keys.
+#mistral-api-key: apikeygoeshere
 
 # TELEMETRY
 # Telemetry service address. Set this to the host and port of the TacView
