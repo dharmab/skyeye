@@ -34,7 +34,7 @@ SkyEye can be deployed in three architectures:
 
 - Local speech recognition on CPU, running SkyEye on a different PC from DCS
 - Local speech recognition on GPU, running SkyEye on either the same PC as or a different PC from DCS
-- Cloud speech recognition, running SkyEye on the same PC as DCS and offloading speech recognition to the OpenAI API
+- Cloud speech recognition, running SkyEye on the same PC as DCS and offloading speech recognition to the OpenAI API or the Mistral API
 
 Local speech recognition is more hardware intensive than cloud speech recognition. However, it has a number of advantages:
 
@@ -96,7 +96,7 @@ When using cloud speech recognition, you may deploy SkyEye on the same computer 
 
 ```mermaid
 flowchart TD
-    openai[OpenAI Audio Transcription API] <--> dcs[Windows<br/>DCS World Server<br/>TacView Exporter<br/>SRS Server<br/>SkyEye]
+    api[OpenAI or Mistral Audio Transcription API] <--> dcs[Windows<br/>DCS World Server<br/>TacView Exporter<br/>SRS Server<br/>SkyEye]
 ```
 
 ## Software
@@ -210,6 +210,10 @@ A sample configuration file is provided in the download which should be customiz
 
 ### Cloud Speech Recognition
 
+SkyEye supports speech recognition using either the OpenAI API or the Mistral API. Valid values of `recognizer` for cloud speech recognition are `openai-whisper-api`, `openai-gpt4o`, `openai-gpt4o-mini` and `mistral-voxtral-mini-api`.
+
+#### OpenAI
+
 You'll need to set up an account and organization for [OpenAI's API platform](https://openai.com/api/) and obtain an API key. Then configure both `recognizer` and `openai-api-key` in `config.yaml`:
 
 ```yaml
@@ -217,7 +221,16 @@ recognizer: openai-whisper-api
 openai-api-key: APIKEYGOESHERE
 ```
 
-Valid values for `recognizer` are `openai-whisper-api`, `openai-gpt4o` and `openai-gpt4o-mini`. I do not recommend using the GPT4o options at this time, because the GPT4o models lack support for a feature called [prompting](https://platform.openai.com/docs/guides/speech-to-text#prompting) which SkyEye uses to drastically improve recognition of air combat brevity. In playtesting, the Whisper models currently provide significantly better results than the GPT4o models.
+I do not recommend using the `openai-gpt4o` and `openai-gpt4o-mini` options at this time, because the GPT4o models lack support for a feature called [prompting](https://platform.openai.com/docs/guides/speech-to-text#prompting) which SkyEye uses to drastically improve recognition of air combat brevity. In playtesting, the Whisper models currently provide significantly better results than the GPT4o models.
+
+#### Mistral
+
+You'll need to set up an account and organization for [Mistral's API platform](https://console.mistral.ai/) and obtain an API key. Then configure both `recognizer` and `mistral-api-key` in `config.yaml`:
+
+```yaml
+recognizer: mistral-voxtral-mini-api
+mistral-api-key: APIKEYGOESHERE
+```
 
 ### Local Speech Recognition
 
@@ -252,7 +265,7 @@ Outbound ports typically required by SkyEye:
 - `5002/TCP`: SRS Data
 - `5002/UDP`: SRS Audio
 - `42674/TCP`: TacView Real-Time Telemetry
-- `443/TCP`: OpenAI Platform API, Discord webhook
+- `443/TCP`: OpenAI Platform API, Mistral API, Discord webhook
 
 SkyEye does not require any inbound ports during runtime.
 

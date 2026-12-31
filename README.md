@@ -71,8 +71,8 @@ There are a few different ways to run SkyEye.
 
 1. On an Apple Silicon Mac networked to your DCS server, using local speech recognition. This offers the fastest speech recognition and the highest quality AI voice.
 2. On your Windows or Linux computer with a GPU, using local speech recognition and the experimental Vulkan build of SkyEye. This offers fast speech recognition and good quality AI voices, although the performance and quality of the speech recognition can vary based on GPU hardware and drivers.
-3. On your Windows or Linux computer, using the OpenAI API for speech recognition. This offers fast speech recognition and good quality AI voices, but requires a credit card accepted by OpenAI to purchase API credits from OpenAI. At current pricing, $1 of OpenAI credit pays to recognize more than 1000 transmissions over SRS.
-4. On a separate Windows or Linux computer networked to your DCS server, using local speech recognition. This offers good-enough speech recognition performance and good quality AI voice. This also works with rented cloud servers, some of whom accept other payment methods compared to OpenAI.
+3. On your Windows or Linux computer, using the OpenAI API or Mistral API for speech recognition. This offers fast speech recognition and good quality AI voices, but requires a credit card accepted by OpenAI or Mistral to purchase API credits. At current pricing, $1 pays to recognize over 1000 transmissions using OpenAI, or over 1500 using Mistral.
+4. On a separate Windows or Linux computer networked to your DCS server, using local speech recognition. This offers good-enough speech recognition performance and good quality AI voice. This also works with rented cloud servers, some of whom accept other payment methods compared to OpenAI/Mistral.
 
 ### What kind of hardware does it require?
 
